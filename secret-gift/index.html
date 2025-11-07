@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Secret Gift Circle 🎁</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: #f9f9f9;
+      color: #333;
+      max-width: 820px;
+      margin: 40px auto;
+      padding: 0 15px;
+    }
+    h1 {
+      text-align: center;
+      color: #c92a2a;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    input, select, button, textarea {
+      font-family: inherit;
+      font-size: 1rem;
+      border-radius: 10px;
+      border: 1px solid #ddd;
+      box-sizing: border-box;
+    }
+    input, select {
+      min-width: 160px;
+      flex: 1;
+      padding: 12px 14px;
+      height: 50px;
+    }
+    textarea {
+      width: 100%;
+      min-height: 110px;
+      padding: 12px 14px;
+    }
+    button {
+      background-color: #c92a2a;
+      color: white;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      transition: background-color 0.2s;
+      padding: 12px 16px;
+      height: 50px;
+      border-radius: 10px;
+    }
+    button:hover {
+      background-color: #a62323;
+    }
+    #add-btn {
+      background-color: #28a745;
+    }
+    #add-btn:hover {
+      background-color: #218838;
+    }
+    #generate-btn {
+      display: block;
+      margin: 10px auto 0 auto;
+      text-align: center;
+    }
+    .section-title {
+      margin-top: 1.5rem;
+      border-bottom: 2px solid #eee;
+      padding-bottom: 5px;
+      font-weight: 600;
+    }
+    #participants-list li {
+      background: #fff;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      border-radius: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      border: 1px solid #eee;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    }
+    .badge {
+      background: #eee;
+      color: #555;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: .8rem;
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+  <h1>Secret Gift Circle 🎁</h1>
+  <p><small>
+  You’ve been crowned Chief Gift Boss 🎄<br>
+  Add names, link couples, craft one message, and send everyone their match.<br>
+  (All stays private on your browser.)
+  </small></p>
+
+  <div class="row">
+    <input type="text" id="name-input" placeholder="Name (e.g. Susan)" />
+    <input type="tel" id="phone-input" placeholder="Phone (2547...)" />
+    <select id="spouse-select">
+      <option value="">No spouse</option>
+    </select>
+    <button id="add-btn">Add</button>
+  </div>
+
+  <ul id="participants-list"></ul>
+
+  <h3 class="section-title">Message Template</h3>
+  <textarea id="message-template">Hey {{name}}! 🎅🏾✨
+You’ve been chosen as the secret gifter for *{{receiver}}*! 🎁
+Budget: 1500/=
+Keep it hush-hush 🤫🎄</textarea>
+
+  <button id="generate-btn">Generate WhatsApp Links</button>
+
+  <div id="send-section" style="display:none;">
+    <h3 class="section-title">Send to Participants</h3>
+    <p><small>Click to send messages privately — no one sees the full list.</small></p>
+    <div id="send-list"></div>
+  </div>
+
+  <script>
+    const participants = [];
+    const nameInput = document.getElementById('name-input');
+    const phoneInput = document.getElementById('phone-input');
+    const spouseSelect = document.getElementById('spouse-select');
+    const participantsList = document.getElementById('participants-list');
+    const sendSection = document.getElementById('send-section');
+    const sendList = document.getElementById('send-list');
+    const messageTemplate = document.getElementById('message-template');
+
+    document.getElementById('add-btn').onclick = () => {
+      const name = nameInput.value.trim();
+      const phone = phoneInput.value.trim();
+      const spouse = spouseSelect.value;
+      if (!name || !phone) return alert('Please enter both name and phone.');
+
+      participants.push({ name, phone, spouse: spouse || null });
+      if (spouse) {
+        const other = participants.find(p => p.name === spouse);
+        if (other) other.spouse = name;
+      }
+      renderList();
+      updateSpouses();
+      nameInput.value = '';
+      phoneInput.value = '';
+    };
+
+    function renderList() {
+      participantsList.innerHTML = '';
+      participants.forEach(p => {
+        const li = document.createElement('li');
+        li.innerHTML = `<strong>${p.name}</strong> (${p.phone}) ${p.spouse ? `<span class="badge">Spouse: ${p.spouse}</span>` : ''}`;
+        participantsList.appendChild(li);
+      });
+    }
+
+    function updateSpouses() {
+      spouseSelect.innerHTML = '<option value="">No spouse</option>';
+      participants.forEach(p => {
+        if (!p.spouse) spouseSelect.innerHTML += `<option value="${p.name}">${p.name}</option>`;
+      });
+    }
+
+    document.getElementById('generate-btn').onclick = async () => {
+      if (participants.length < 2) return alert('Add at least two people!');
+      try {
+        const res = await fetch('/.netlify/functions/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ participants })
+        });
+        const links = await res.json();
+        sendList.innerHTML = '';
+        sendSection.style.display = 'block';
+        links.forEach(l => {
+          const btn = document.createElement('button');
+          btn.textContent = `Send to ${l.name}`;
+          btn.onclick = () => window.open(l.link, '_blank');
+          sendList.appendChild(btn);
+          sendList.appendChild(document.createElement('br'));
+        });
+      } catch (e) {
+        alert('Error generating links: ' + e.message);
+      }
+    };
+  </script>
+</body>
+</html>
